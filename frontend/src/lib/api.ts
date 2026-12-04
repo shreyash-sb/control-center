@@ -1,25 +1,31 @@
+const PRODUCTION_API_FALLBACK = "https://project-control-center-api-an28.onrender.com/api";
+
 export function getApiBase(): string {
   const rawEnv = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
 
-  if (rawEnv) {
-    if (typeof window !== "undefined") {
-      const host = window.location.hostname;
-      const isLocal = host === "localhost" || host === "127.0.0.1" || /^192\.168\.|^10\.|^172\./.test(host);
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    const isLocal = host === "localhost" || host === "127.0.0.1" || /^192\.168\.|^10\.|^172\./.test(host);
+
+    if (rawEnv) {
+      // Ignore misconfigured env var pointing to localhost while running on a deployed site,
+      // or pointing back to the frontend's own Vercel origin.
       const pointsToLocal = rawEnv.includes("localhost") || rawEnv.includes("127.0.0.1");
       const pointsToSelf = rawEnv.startsWith(window.location.origin);
-
       if ((!pointsToLocal || isLocal) && !pointsToSelf) {
         return rawEnv.endsWith("/api") ? rawEnv : `${rawEnv}/api`;
       }
-    } else {
-      return rawEnv.endsWith("/api") ? rawEnv : `${rawEnv}/api`;
     }
+
+    if (isLocal) {
+      return `${window.location.protocol}//${host}:5000/api`;
+    }
+    return PRODUCTION_API_FALLBACK;
   }
 
-  if (typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}:5000/api`;
+  if (rawEnv) {
+    return rawEnv.endsWith("/api") ? rawEnv : `${rawEnv}/api`;
   }
-
   return "http://localhost:5000/api";
 }
 

@@ -15,11 +15,17 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 5000;
 
-const allowedOrigins = process.env.FRONTEND_URL
+const defaultAllowedOrigins = [
+  "https://control-center-khaki-six.vercel.app",
+];
+
+const envOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(",")
       .map((o) => o.trim().replace(/\/+$/, ""))
       .filter(Boolean)
   : [];
+
+const allowedOrigins = Array.from(new Set([...defaultAllowedOrigins, ...envOrigins]));
 
 // Middleware
 app.use(
@@ -28,10 +34,10 @@ app.use(
       const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : "";
       if (
         !origin ||
-        allowedOrigins.length === 0 ||
         allowedOrigins.includes(normalizedOrigin) ||
         normalizedOrigin.includes("localhost") ||
-        normalizedOrigin.includes("127.0.0.1")
+        normalizedOrigin.includes("127.0.0.1") ||
+        /^https:\/\/control-center[a-z0-9-]*\.vercel\.app$/i.test(normalizedOrigin)
       ) {
         return callback(null, true);
       }
@@ -50,7 +56,7 @@ function formatUptime(seconds: number): string {
   return `${Math.floor(seconds)}s`;
 }
 
-// Root API status endpoint
+// Root API status endpoint (minimal JSON like standard production APIs)
 app.get("/", (_req, res) => {
   const dbReady = mongoose.connection.readyState === 1;
   res.json({
@@ -73,14 +79,14 @@ app.get(["/api/health", "/health"], (_req, res) => {
   });
 });
 
-// Register feature routes
+// Register feature routes (mounted with and without /api prefix for deployment resilience)
 app.use(["/api/auth", "/auth"], authRoutes);
 app.use(["/api/projects", "/projects"], projectRoutes);
 app.use(["/api/stats", "/stats"], statsRoutes);
 app.use(["/api/activity", "/activity"], activityRoutes);
 
-// Friendly 404 for unknown API endpoints
-app.use("/api/*", (_req, res) => {
+// Friendly 404 for unknown endpoints
+app.use((_req, res) => {
   res.status(404).json({ error: "That endpoint was not found." });
 });
 
